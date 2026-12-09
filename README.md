@@ -2,7 +2,7 @@
 
 A free daily tracker that scrapes Indian central and state government procurement portals, keeps only AI and software development tenders, and publishes them as a web page every morning at 06:30 IST.
 
-**Daily page:** https://sumeshmtrivandrum-lab.github.io/india-tender-agent/
+**Daily page:** https://sumeshmtrivandrum-lab.github.io/india-gbis-agent/
 
 It costs nothing to run: GitHub Actions and GitHub Pages are free for public repositories, and the default scoring uses keyword rules, so no API key is needed.
 
