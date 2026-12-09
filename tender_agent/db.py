@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -154,6 +154,20 @@ class TenderDB:
         ).fetchall()
         return [
             ClassifiedTender(RawTender(**json.loads(r["raw_json"])), TenderAssessment.model_validate_json(r["assessment_json"]))
+            for r in rows
+        ]
+
+    def relevant_since(self, min_score: int, days: int) -> list[tuple[ClassifiedTender, str]]:
+        """Relevant tenders first seen in the last ``days`` days, with their first_seen_at timestamp."""
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+        rows = self.conn.execute(
+            "SELECT raw_json, assessment_json, first_seen_at FROM tenders WHERE is_relevant=1 AND relevance_score>=? "
+            "AND first_seen_at>=? ORDER BY first_seen_at DESC, relevance_score DESC",
+            (min_score, cutoff),
+        ).fetchall()
+        return [
+            (ClassifiedTender(RawTender(**json.loads(r["raw_json"])),
+                              TenderAssessment.model_validate_json(r["assessment_json"])), r["first_seen_at"])
             for r in rows
         ]
 

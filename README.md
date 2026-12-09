@@ -1,14 +1,23 @@
 # india-tender-agent
 
-A daily agent that scrapes Indian central and state government procurement portals, keeps only AI and software development tenders, and emails a digest at 06:30 IST.
+A free daily tracker that scrapes Indian central and state government procurement portals, keeps only AI and software development tenders, and publishes them as a web page every morning at 06:30 IST.
+
+**Daily page:** https://sumeshmtrivandrum-lab.github.io/india-tender-agent/
+
+It costs nothing to run: GitHub Actions and GitHub Pages are free for public repositories, and the default scoring uses keyword rules, so no API key is needed.
 
 What it does on each run:
 
 1. **Scrapes** about 50 portals concurrently (async httpx and headless Chromium).
 2. **Deduplicates** everything in SQLite (`tenders.db`) by `(portal_id, tender_ref_no)`. A state tender mirrored on CPPP (same GePNIC Tender ID) is counted once.
-3. **Pre-filters** new tenders with a cheap keyword filter (`tender_agent/keywords.py`), so civil works and supplies never reach the API.
-4. **Screens** the remaining candidates with Claude (`claude-sonnet-4-6` by default) using Structured Outputs. Claude drops hardware, manpower and civil tenders, scores relevance from 1 to 10, and extracts the state, department, title, reference number, estimated value, EMD, deadline, technical scope, eligibility and MSME/Startup exemptions.
-5. **Emails** a responsive HTML digest (SMTP or Resend) with two sections, High-Priority AI (8 to 10) and Custom Software (6 to 7), and a portal health footer.
+3. **Pre-filters** new tenders with a keyword filter (`tender_agent/keywords.py`), so civil works and supplies are dropped early.
+4. **Scores** candidates from 1 to 10 with free keyword rules (`tender_agent/scorer.py`). It drops hardware supply, manpower and civil tenders, and fills in the department, reference number, estimated value, EMD, deadline, scope and EMD exemption from the portal's own detail page.
+5. **Publishes** a web page with all open tenders from the last 30 days, newest first. It has search and filters for type (High-Priority AI 8 to 10, Custom Software 6 to 7), state and "new today", plus a portal health table. The same data is published as `tenders.json`.
+
+Optional paid extras, both off by default:
+
+* **Claude screening** (`USE_CLAUDE=true` plus `ANTHROPIC_API_KEY`). Claude reads each candidate with Structured Outputs and gives better scores, scope summaries and eligibility notes. The model is set by `CLAUDE_MODEL` (default `claude-sonnet-4-6`).
+* **Email digest** (`EMAIL_ENABLED=true` plus SMTP or Resend settings). Sends the same results as an HTML email.
 
 ## Coverage
 
@@ -36,14 +45,15 @@ All portals live in [`portals.yaml`](portals.yaml). You can add, disable or retu
 * **Timeouts**: each request is retried with backoff, and each portal has an overall time limit (`PORTAL_TIMEOUT`). Pages already scraped are kept.
 * **CAPTCHA, login walls, maintenance and firewall pages** are detected and reported as `captcha`, `login_required`, `maintenance` or `blocked`. CAPTCHAs are never bypassed.
 * **One failing portal never stops the run.** Every portal's status, tender count and message appear in the email footer.
-* **Claude batches that fail** (rate limit or outage) stay unclassified in the database and are retried on the next run.
+* **Claude batches that fail** (only when Claude is enabled) stay unscored in the database and are retried on the next run.
 
 ## Important limits
 
 * **Indian IP address.** Many `.gov.in` portals and GeM block foreign and cloud IP ranges, and GitHub-hosted runners are in the US. For reliable results, run the job from India: use a self-hosted runner (see below), an Indian VPS with cron, or set `SCRAPER_PROXY` to an Indian proxy.
 * **Login gating.** Since early December 2026, third-party trackers report that many NIC GePNIC portals show tenders only to logged-in bidders. The agent detects this and reports `login_required`; the portals that still publish openly keep working. Check the health footer after your first run.
 * **Selectors not yet tested live.** The build environment could not reach any `.gov.in` site, so the parsers are built from the portals' known page layouts and tested against saved sample pages (`tests/fixtures`). The Playwright scrapers for Karnataka, Telangana, Andhra Pradesh, Gujarat and Bihar, and the IT corporation URLs, are the most likely to need tuning in `portals.yaml` after the first real run.
-* **Session-bound links.** GePNIC detail links expire with the session. The email shows the Tender ID and a link to the portal's search page so you can always find the tender.
+* **Keyword scoring is approximate.** It can miss tenders with vague titles or misjudge mixed scopes. Enable Claude screening later if you want sharper results.
+* **Session-bound links.** GePNIC detail links expire with the session. The page shows the Tender ID and a link to the portal's search page so you can always find the tender.
 
 ## Setup (local)
 
@@ -59,43 +69,33 @@ Useful commands:
 
 ```bash
 python main.py --list-portals
-python main.py --test-email                                        # check SMTP/Resend settings
-python main.py --only kerala cppp --no-classify --no-email         # scrape only, see portal health
-python main.py --no-email --preview digest.html                    # full run, open digest.html in a browser
-python main.py                                                     # full daily run
+python main.py --open                                  # full run, then open site/index.html in your browser
+python main.py --only kerala cppp --open               # just a few portals
+python main.py --email                                 # also send the email digest (optional)
+python main.py --test-email                            # check SMTP/Resend settings (optional)
 ```
 
 ## Configuration
 
-All settings are environment variables (see [`.env.example`](.env.example)). The essentials:
+All settings are environment variables (see [`.env.example`](.env.example)). None are required for the free mode.
 
 | Variable | Purpose |
 |---|---|
-| `ANTHROPIC_API_KEY` | Claude API key, from the [Claude Console](https://platform.claude.com/) |
-| `CLAUDE_MODEL` | Default `claude-sonnet-4-6`. Newer models also work, for example `claude-sonnet-5-5` (cheaper per token than Sonnet 4.6) or `claude-opus-5-5`. |
-| `EMAIL_PROVIDER` | `smtp` or `resend` |
-| `EMAIL_FROM`, `EMAIL_TO` | Sender and comma-separated recipients |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD` | SMTP settings. For Gmail use `smtp.gmail.com`, `587`, `starttls` and an [App Password](https://myaccount.google.com/apppasswords). |
-| `RESEND_API_KEY` | Resend key, when `EMAIL_PROVIDER=resend` (the `EMAIL_FROM` domain must be verified in Resend) |
-| `MIN_RELEVANCE_SCORE`, `HIGH_PRIORITY_SCORE` | Score thresholds for the two digest sections (default 6 and 8) |
-| `MAX_CANDIDATES_PER_RUN` | Cost guard on tenders sent to Claude per run (default 400) |
-
-**Cost.** With Sonnet 4.6 ($3 / $15 per million input/output tokens) a candidate tender costs roughly 600 to 1,000 input tokens and 150 output tokens. A busy day of 400 candidates costs about $1 to $2; a typical day costs less, because the keyword pre-filter removes most tenders.
+| `MIN_RELEVANCE_SCORE`, `HIGH_PRIORITY_SCORE` | Score thresholds for the two sections (default 6 and 8) |
+| `SITE_DAYS` | Show open tenders first seen within this many days (default 30) |
+| `SCRAPER_PROXY` (Actions secret) / `HTTPS_PROXY` | Optional Indian proxy for portals that block foreign IPs |
+| `USE_CLAUDE`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` | Optional Claude screening. Newer models such as `claude-sonnet-5-5` also work. |
+| `EMAIL_ENABLED`, `EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_TO`, `SMTP_*`, `RESEND_API_KEY` | Optional email digest |
 
 ## Daily schedule with GitHub Actions
 
-The workflow [`.github/workflows/daily-digest.yml`](.github/workflows/daily-digest.yml) runs at `0 1 * * *` UTC, which is **06:30 IST**, and can also be started by hand from the Actions tab (optionally for a few portals, or without email).
+The workflow [`.github/workflows/daily-tenders.yml`](.github/workflows/daily-tenders.yml) runs at `0 1 * * *` UTC, which is **06:30 IST**, on every push to `main`, and by hand from the Actions tab. It scrapes, scores, and publishes the page to GitHub Pages. `tenders.db` is carried between runs with the Actions cache, so "new today" stays accurate.
 
-1. Push this project to a GitHub repository.
-2. Under **Settings → Secrets and variables → Actions**, add these **secrets**: `ANTHROPIC_API_KEY`, `EMAIL_FROM`, `EMAIL_TO`, plus either `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` or `RESEND_API_KEY`. Optionally add `SCRAPER_PROXY` (an Indian HTTP proxy URL).
-3. Optionally add **variables**: `CLAUDE_MODEL`, `EMAIL_PROVIDER` (`resend` to use Resend), `SMTP_SECURITY`, `MIN_RELEVANCE_SCORE`, `HIGH_PRIORITY_SCORE`, and `RUNNER_LABEL`.
-4. Run the workflow once by hand and check the email's portal health footer.
+One-time setup: in **Settings → Pages**, set **Source** to **GitHub Actions**.
 
-`tenders.db` is carried between runs with the Actions cache, and each run also uploads the database and an HTML preview as an artifact (kept 14 days).
+**Running from India.** Install a [self-hosted runner](https://docs.github.com/en/actions/hosting-your-own-runners) on a machine in India and set the repository variable `RUNNER_LABEL` to its label (for example `self-hosted`). The same workflow then runs there and still publishes to Pages.
 
-**Running from India.** Install a [self-hosted runner](https://docs.github.com/en/actions/hosting-your-own-runners) on a machine in India (an office PC or an Indian VPS) and set the repository variable `RUNNER_LABEL` to its label, for example `self-hosted`. The same workflow then runs there.
-
-Notes: GitHub can start scheduled runs a few minutes late, and it pauses schedules in repositories with no activity for 60 days.
+Notes: GitHub can start scheduled runs a few minutes late, and it pauses schedules in repositories with no activity for 60 days. Re-enable the workflow from the Actions tab if that happens.
 
 ## Without GitHub Actions
 
@@ -104,6 +104,8 @@ On any Linux machine in India, add a cron entry (times in the machine's timezone
 ```cron
 30 6 * * * cd /opt/india-tender-agent && .venv/bin/python main.py >> run.log 2>&1
 ```
+
+Then open `site/index.html` in a browser. On Windows, use Task Scheduler to run `python main.py --open` each morning.
 
 ## Project layout
 
@@ -116,11 +118,13 @@ tender_agent/
   http.py                    TLS handling, retries, CAPTCHA/login detection
   keywords.py                keyword pre-filter and GeM search terms
   db.py                      SQLite storage and dedupe
-  classifier.py              Claude Structured Outputs screening
-  emailer.py                 digest rendering, SMTP and Resend
+  scorer.py                  free keyword scoring (default)
+  classifier.py              optional Claude Structured Outputs screening
+  site.py                    daily web page (index.html, tenders.json)
+  emailer.py                 optional email digest, SMTP and Resend
   pipeline.py                daily run orchestration
   scrapers/                  gepnic/cppp, gem, browser (Playwright), static_listing
-  templates/digest.html.j2   email template
+  templates/                 web page and email templates
 tests/                       offline tests with saved sample pages
 ```
 
@@ -129,7 +133,7 @@ tests/                       offline tests with saved sample pages
 If a portal shows `empty` in the health footer, its layout probably differs. Run it alone with debug logging:
 
 ```bash
-LOG_LEVEL=DEBUG python main.py --only telangana --no-classify --no-email
+LOG_LEVEL=DEBUG python main.py --only telangana --no-classify
 ```
 
 Then adjust its entry in `portals.yaml`: `start_urls`, `click_texts` or `table_selector` for Playwright portals, `urls` for IT corporations, or `mode: by_organisation` for GePNIC portals whose latest-tenders list is hidden.

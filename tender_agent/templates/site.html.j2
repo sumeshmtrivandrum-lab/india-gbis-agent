@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>India AI &amp; Software Tenders · {{ updated }}</title>
+<style>
+  :root { --ai:#7c3aed; --sw:#0369a1; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#f3f4f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  header { background:#0f172a; color:#fff; padding:22px 16px; }
+  .wrap { max-width:960px; margin:0 auto; padding:0 16px; }
+  header .wrap { padding:0; }
+  h1 { margin:4px 0 6px; font-size:24px; }
+  .kicker { color:#93c5fd; font-size:12px; letter-spacing:.05em; text-transform:uppercase; }
+  .summary { color:#cbd5e1; font-size:14px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 10px; }
+  .controls input, .controls select { padding:8px 10px; border:1px solid var(--line); border-radius:8px; font-size:14px; background:#fff; }
+  .controls input { flex:1 1 240px; }
+  .count { color:var(--muted); font-size:13px; margin-bottom:8px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin:10px 0; }
+  .meta { color:var(--muted); font-size:12px; }
+  .badge { display:inline-block; color:#fff; border-radius:4px; padding:1px 7px; font-weight:700; font-size:12px; }
+  .badge.ai { background:var(--ai); } .badge.software { background:var(--sw); }
+  .new { background:#dcfce7; color:#166534; border-radius:4px; padding:1px 6px; font-weight:700; font-size:11px; margin-left:4px; }
+  .soon { color:#b91c1c; font-weight:600; }
+  .title { font-size:16px; font-weight:600; margin:6px 0 2px; }
+  .title a { color:#1d4ed8; text-decoration:none; }
+  .dept { font-size:13px; color:#374151; }
+  .scope { margin:8px 0; font-size:14px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:2px 16px; font-size:13px; color:#374151; }
+  .links { margin-top:8px; font-size:13px; }
+  .links a { color:#1d4ed8; }
+  .empty { text-align:center; color:var(--muted); padding:30px 0; }
+  details { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 16px; margin:24px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  td, th { text-align:left; padding:6px 4px; border-bottom:1px solid #f3f4f6; vertical-align:top; }
+  footer { color:#9ca3af; font-size:12px; padding:10px 0 40px; }
+  @media (max-width:600px) { .grid { grid-template-columns:1fr; } h1 { font-size:20px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="kicker">Updated {{ updated }}</div>
+  <h1>AI &amp; software development tenders across India</h1>
+  <div class="summary">{{ new_count }} new today · {{ ai_count }} high-priority AI · {{ sw_count }} custom software open · {{ portals_ok }}/{{ health|length }} portals reachable</div>
+</div></header>
+
+<main class="wrap">
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search title, department, reference…" aria-label="Search">
+    <select id="tier" aria-label="Type">
+      <option value="">All types</option>
+      <option value="ai">High-priority AI ({{ settings.high_priority_score }}-10)</option>
+      <option value="software">Custom software ({{ settings.min_score }}-{{ settings.high_priority_score - 1 }})</option>
+    </select>
+    <select id="state" aria-label="State">
+      <option value="">All states</option>
+      {% for s in states %}<option>{{ s }}</option>{% endfor %}
+    </select>
+    <select id="fresh" aria-label="Freshness">
+      <option value="">All open tenders</option>
+      <option value="new">New today only</option>
+    </select>
+  </div>
+  <div class="count" id="count"></div>
+
+  {% for r in rows %}
+  <article class="card" data-tier="{{ r.tier }}" data-state="{{ r.a.state }}" data-new="{{ 'new' if r.is_new else '' }}"
+           data-text="{{ (r.a.title ~ ' ' ~ r.a.department ~ ' ' ~ r.a.reference_number ~ ' ' ~ r.a.key_technical_scope ~ ' ' ~ r.t.raw.portal_name)|lower }}">
+    <div class="meta">
+      <span class="badge {{ r.tier }}">{{ r.score }}/10</span>
+      {{ r.category_label }} · {{ r.a.state }} · {{ r.t.raw.portal_name }}
+      {% if r.is_new %}<span class="new">NEW</span>{% else %} · seen {{ r.first_seen }}{% endif %}
+    </div>
+    <div class="title">{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.a.title }}</a>{% else %}{{ r.a.title }}{% endif %}</div>
+    <div class="dept">{{ r.a.department }}</div>
+    {% if r.a.key_technical_scope and r.a.key_technical_scope != r.a.title %}<div class="scope">{{ r.a.key_technical_scope }}</div>{% endif %}
+    <div class="grid">
+      <div><b>Deadline:</b> {{ r.a.submission_deadline or "Not stated" }}
+        {% if r.days_left is not none and r.days_left <= 5 %}<span class="soon">({{ r.days_left }} day{{ '' if r.days_left == 1 else 's' }} left)</span>{% endif %}</div>
+      <div><b>Est. value:</b> {{ r.a.estimated_value or "Not stated" }}</div>
+      <div><b>EMD:</b> {{ r.a.emd or "Not stated" }}</div>
+      <div><b>Ref:</b> {{ r.a.reference_number }}{% if r.t.raw.tender_id and r.t.raw.tender_id != r.a.reference_number %} · ID {{ r.t.raw.tender_id }}{% endif %}</div>
+      {% if r.a.msme_startup_exemption %}<div><b>MSME / Startup:</b> {{ r.a.msme_startup_exemption }}</div>{% endif %}
+      {% if r.a.eligibility_highlights %}<div><b>Eligibility:</b> {{ r.a.eligibility_highlights[:300] }}</div>{% endif %}
+    </div>
+    <div class="links">
+      {% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener">Open tender</a>{% endif %}
+      {% if r.search_url and r.search_url != r.url %} · <a href="{{ r.search_url }}" target="_blank" rel="noopener">Portal search</a>{% endif %}
+      {% if r.session_link %}<span class="meta"> (portal links can expire; search by Tender ID)</span>{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+  <div class="empty" id="empty"{% if rows %} hidden{% endif %}>No matching open tenders.</div>
+
+  <details>
+    <summary>Portal health ({{ portals_ok }} of {{ health|length }} reachable)</summary>
+    <table>
+      <tr><th>Portal</th><th>Status</th><th style="text-align:right">Tenders</th></tr>
+      {% for h in health %}
+      <tr>
+        <td>{{ h.portal_name }}<br><span class="meta">{{ h.state }}</span></td>
+        <td><span style="color:{{ status_colors.get(h.status, '#6b7280') }};font-weight:600">{{ h.status|replace('_', ' ') }}</span>
+          {% if h.message %}<br><span class="meta">{{ h.message[:200] }}</span>{% endif %}</td>
+        <td style="text-align:right">{{ h.tenders_found }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </details>
+
+  <footer>
+    This run scraped {{ stats.scraped }} tenders ({{ stats.new }} new) and screened {{ stats.classified }} with {{ screener }}.
+    Shows open tenders first seen in the last {{ settings.site_days }} days. Scores are automatic; confirm every detail on the portal before bidding.
+    Data: <a href="tenders.json">tenders.json</a> · <a href="health.json">health.json</a>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
+  var q = document.getElementById('q'), tier = document.getElementById('tier'),
+      state = document.getElementById('state'), fresh = document.getElementById('fresh'),
+      count = document.getElementById('count'), empty = document.getElementById('empty');
+  function apply() {
+    var term = q.value.trim().toLowerCase(), shown = 0;
+    cards.forEach(function (c) {
+      var ok = (!term || c.dataset.text.indexOf(term) !== -1) &&
+               (!tier.value || c.dataset.tier === tier.value) &&
+               (!state.value || c.dataset.state === state.value) &&
+               (!fresh.value || c.dataset.new === 'new');
+      c.hidden = !ok; if (ok) shown++;
+    });
+    count.textContent = shown + ' of ' + cards.length + ' open tenders';
+    empty.hidden = shown !== 0;
+  }
+  [q, tier, state, fresh].forEach(function (el) { el.addEventListener('input', apply); });
+  apply();
+})();
+</script>
+</body>
+</html>

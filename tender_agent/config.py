@@ -47,7 +47,10 @@ def _env_list(name: str) -> list[str]:
 
 @dataclass
 class Settings:
-    # Claude
+    # Screening: free keyword scorer by default; Claude only when USE_CLAUDE=true.
+    use_claude: bool = field(default_factory=lambda: _env_bool("USE_CLAUDE", False))
+
+    # Claude (optional)
     anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"))
     claude_model: str = field(default_factory=lambda: _env("CLAUDE_MODEL", "claude-sonnet-4-6"))
     claude_batch_size: int = field(default_factory=lambda: _env_int("CLAUDE_BATCH_SIZE", 15))
@@ -78,7 +81,13 @@ class Settings:
         )
     )
 
-    # Email
+    # Daily web page
+    site_dir: Path = field(default_factory=lambda: Path(_env("SITE_DIR", str(PROJECT_ROOT / "site"))))
+    site_days: int = field(default_factory=lambda: _env_int("SITE_DAYS", 30))
+    site_url: str = field(default_factory=lambda: _env("SITE_URL"))
+
+    # Email (optional)
+    email_enabled: bool = field(default_factory=lambda: _env_bool("EMAIL_ENABLED", False))
     email_provider: str = field(default_factory=lambda: _env("EMAIL_PROVIDER", "smtp").lower())
     email_from: str = field(default_factory=lambda: _env("EMAIL_FROM"))
     email_to: list[str] = field(default_factory=lambda: _env_list("EMAIL_TO"))
@@ -97,7 +106,7 @@ class Settings:
 
     def validate_for_classification(self) -> None:
         if not self.anthropic_api_key:
-            raise SystemExit("ANTHROPIC_API_KEY is not set. Add it to .env or your CI secrets.")
+            raise SystemExit("USE_CLAUDE=true but ANTHROPIC_API_KEY is not set. Add the key or set USE_CLAUDE=false.")
 
     def validate_for_email(self) -> None:
         if not self.email_to:

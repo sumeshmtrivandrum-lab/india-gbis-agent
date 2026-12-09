@@ -1,29 +1,27 @@
-name: Daily tender digest
+name: Daily tender page
 
 on:
   schedule:
     # 01:00 UTC = 06:30 IST. GitHub may start scheduled runs a few minutes late.
     - cron: "0 1 * * *"
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       only:
         description: "Space-separated portal ids to run (blank = all)"
         required: false
         default: ""
-      send_email:
-        description: "Send the email"
-        type: boolean
-        default: true
 
 concurrency:
-  group: daily-tender-digest
+  group: daily-tender-page
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  digest:
+  scrape:
     # Many Indian portals block cloud/foreign IPs. To run from India, register a
     # self-hosted runner and set the repository variable RUNNER_LABEL to its label.
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
@@ -31,8 +29,15 @@ jobs:
     env:
       TZ: Asia/Kolkata
       DB_PATH: tenders.db
+      SITE_DIR: site
+      HTTPS_PROXY: ${{ secrets.SCRAPER_PROXY }}
+      MIN_RELEVANCE_SCORE: ${{ vars.MIN_RELEVANCE_SCORE || '6' }}
+      HIGH_PRIORITY_SCORE: ${{ vars.HIGH_PRIORITY_SCORE || '8' }}
+      # Optional paid extras, both off unless you set them:
+      USE_CLAUDE: ${{ vars.USE_CLAUDE || 'false' }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-4-6' }}
+      EMAIL_ENABLED: ${{ vars.EMAIL_ENABLED || 'false' }}
       EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER || 'smtp' }}
       EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
       EMAIL_TO: ${{ secrets.EMAIL_TO }}
@@ -42,9 +47,6 @@ jobs:
       SMTP_USER: ${{ secrets.SMTP_USER }}
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      HTTPS_PROXY: ${{ secrets.SCRAPER_PROXY }}
-      MIN_RELEVANCE_SCORE: ${{ vars.MIN_RELEVANCE_SCORE || '6' }}
-      HIGH_PRIORITY_SCORE: ${{ vars.HIGH_PRIORITY_SCORE || '8' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,14 +70,12 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
 
-      - name: Scrape, screen and email
+      - name: Scrape, score and build page
         env:
           ONLY_PORTALS: ${{ github.event.inputs.only }}
-          SEND_EMAIL: ${{ github.event.inputs.send_email }}
         run: |
-          ARGS=(--preview digest-preview.html)
+          ARGS=()
           if [ -n "$ONLY_PORTALS" ]; then read -r -a IDS <<< "$ONLY_PORTALS"; ARGS+=(--only "${IDS[@]}"); fi
-          if [ "$SEND_EMAIL" = "false" ]; then ARGS+=(--no-email); fi
           python main.py "${ARGS[@]}"
 
       - name: Save tender database
@@ -85,13 +85,21 @@ jobs:
           path: tenders.db
           key: tenders-db-${{ github.run_id }}
 
-      - name: Upload digest preview and database
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Upload page for GitHub Pages
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: tender-digest-${{ github.run_id }}
-          path: |
-            digest-preview.html
-            tenders.db
-          retention-days: 14
-          if-no-files-found: ignore
+          path: site
+
+  deploy:
+    needs: scrape
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

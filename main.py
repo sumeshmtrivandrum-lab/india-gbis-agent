@@ -1,8 +1,9 @@
 """Command-line entry point.
 
 Examples:
-    python main.py                         # full daily run (scrape, classify, email)
-    python main.py --no-email --preview digest.html
+    python main.py                         # full daily run: scrape, score, write site/index.html
+    python main.py --open                  # same, then open the page in your browser
+    python main.py --email                 # also send the email digest (needs SMTP/Resend settings)
     python main.py --only kerala cppp      # limit to some portals
     python main.py --list-portals
     python main.py --test-email            # send a sample digest to check email settings
@@ -14,6 +15,7 @@ import argparse
 import asyncio
 import logging
 import sys
+import webbrowser
 from pathlib import Path
 
 from tender_agent.config import get_settings
@@ -26,9 +28,11 @@ from tender_agent.scrapers import load_portals
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Daily AI & software tender digest for Indian government portals")
     p.add_argument("--only", nargs="+", metavar="PORTAL_ID", help="run only these portal ids")
-    p.add_argument("--no-email", action="store_true", help="do not send email (tenders stay queued)")
-    p.add_argument("--no-classify", action="store_true", help="scrape and store only; skip Claude")
-    p.add_argument("--preview", type=Path, metavar="FILE", help="write the HTML digest to FILE")
+    p.add_argument("--email", action="store_true", help="also send the email digest (or set EMAIL_ENABLED=true)")
+    p.add_argument("--no-email", action="store_true", help="never send email, even if EMAIL_ENABLED=true")
+    p.add_argument("--open", action="store_true", help="open the generated web page in your browser")
+    p.add_argument("--no-classify", action="store_true", help="scrape and store only; skip scoring")
+    p.add_argument("--preview", type=Path, metavar="FILE", help="write the email HTML to FILE (with --email)")
     p.add_argument("--list-portals", action="store_true", help="print configured portals and exit")
     p.add_argument("--test-email", action="store_true", help="send a sample digest and exit")
     return p.parse_args(argv)
@@ -61,17 +65,21 @@ def main(argv: list[str] | None = None) -> int:
             settings,
             RunOptions(
                 only_portals=args.only,
-                send_email=not args.no_email,
+                send_email=(args.email or settings.email_enabled) and not args.no_email,
                 classify=not args.no_classify,
                 preview_path=args.preview,
             ),
         )
     )
     ok = sum(1 for h in result.health if h.status == "ok")
+    index = settings.site_dir / "index.html"
     print(
         f"Done: {result.scraped} scraped, {result.new} new, {result.candidates} candidates, "
-        f"{result.classified} classified, {result.emailed} emailed. Portals OK: {ok}/{len(result.health)}"
+        f"{result.classified} scored, {result.emailed} emailed. Portals OK: {ok}/{len(result.health)}"
     )
+    print(f"Web page: {index}")
+    if args.open:
+        webbrowser.open(index.resolve().as_uri())
     return 0
 
 
