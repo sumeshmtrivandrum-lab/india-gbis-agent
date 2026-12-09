@@ -1,0 +1,317 @@
+# Portals scraped by india-tender-agent.
+#
+# kind:
+#   gepnic    NIC GePNIC portal (/nicgep/app), shared parser
+#   cppp      Central Public Procurement Portal
+#   gem       Government e-Marketplace (bidplus) with CPPP mirror fallback
+#   kppp | telangana | andhra | nprocure | bihar   Playwright scrapers (custom portals)
+#   browser   generic Playwright scraper (set start_urls / click_texts)
+#   static    plain HTML "Tenders" page (state IT nodal corporations)
+#
+# Common options: enabled, max_pages, delay (seconds between requests),
+# ssl_fallback (retry without certificate verification on TLS errors, default true).
+# gepnic options: mode (latest | by_organisation | both), max_orgs, pages_per_org, org_priority.
+# browser options: start_urls, click_texts, next_texts, table_selector, json_url_pattern.
+# static options: urls, table_selector.
+#
+# NOTE: none of these URLs could be fetched from the build environment (outbound
+# access to .gov.in was blocked there), so layouts are based on the portals'
+# known public pages. Run `python main.py --no-email --no-classify --only <id>`
+# on an Indian network and check the portal health output.
+
+portals:
+  # ---------------------------------------------------------------- central
+  - id: cppp
+    name: Central Public Procurement Portal (CPPP)
+    state: Central
+    kind: cppp
+    base_url: https://eprocure.gov.in
+    max_pages: 25
+    listing_paths:
+      - /cppp/latestactivetendersnew/cpppdata
+
+  - id: gem
+    name: Government e-Marketplace (GeM)
+    state: Central
+    kind: gem
+    base_url: https://gem.gov.in
+    bidplus_url: https://bidplus.gem.gov.in
+    pages_per_term: 2
+    max_pages: 10          # pages of the CPPP GeM mirror used as fallback
+
+  # ------------------------------------------------- NIC GePNIC state/UT portals
+  - id: arunachal
+    name: Arunachal Pradesh e-Tenders
+    state: Arunachal Pradesh
+    kind: gepnic
+    base_url: https://arunachaltenders.gov.in
+  - id: assam
+    name: Assam e-Tenders
+    state: Assam
+    kind: gepnic
+    base_url: https://assamtenders.gov.in
+  - id: chandigarh
+    name: Chandigarh e-Tenders
+    state: Chandigarh
+    kind: gepnic
+    base_url: https://etenders.chd.nic.in
+  - id: delhi
+    name: Delhi Govt e-Procurement
+    state: Delhi
+    kind: gepnic
+    base_url: https://govtprocurement.delhi.gov.in
+  - id: goa
+    name: Goa e-Procurement
+    state: Goa
+    kind: gepnic
+    base_url: https://eprocure.goa.gov.in
+  - id: dnh
+    name: Dadra & Nagar Haveli e-Tenders
+    state: Dadra and Nagar Haveli and Daman and Diu
+    kind: gepnic
+    base_url: https://dnhtenders.gov.in
+  - id: daman_diu
+    name: Daman & Diu e-Tenders
+    state: Dadra and Nagar Haveli and Daman and Diu
+    kind: gepnic
+    base_url: https://ddtenders.gov.in
+  - id: haryana
+    name: Haryana e-Tenders
+    state: Haryana
+    kind: gepnic
+    base_url: https://etenders.hry.nic.in
+  - id: himachal
+    name: Himachal Pradesh e-Tenders
+    state: Himachal Pradesh
+    kind: gepnic
+    base_url: https://hptenders.gov.in
+  - id: jk
+    name: Jammu & Kashmir e-Tenders
+    state: Jammu and Kashmir
+    kind: gepnic
+    base_url: https://jktenders.gov.in
+  - id: jharkhand
+    name: Jharkhand e-Tenders
+    state: Jharkhand
+    kind: gepnic
+    base_url: https://jharkhandtenders.gov.in
+  - id: kerala
+    name: Kerala e-Tenders
+    state: Kerala
+    kind: gepnic
+    base_url: https://etenders.kerala.gov.in
+  - id: ladakh
+    name: Ladakh e-Tenders
+    state: Ladakh
+    kind: gepnic
+    base_url: https://tenders.ladakh.gov.in
+  - id: lakshadweep
+    name: Lakshadweep e-Tenders
+    state: Lakshadweep
+    kind: gepnic
+    base_url: https://tendersutl.gov.in
+  - id: andaman
+    name: Andaman & Nicobar e-Procurement
+    state: Andaman and Nicobar Islands
+    kind: gepnic
+    base_url: https://eprocure.andaman.gov.in
+  - id: madhya_pradesh
+    name: Madhya Pradesh e-Tenders
+    state: Madhya Pradesh
+    kind: gepnic
+    base_url: https://mptenders.gov.in
+  - id: maharashtra
+    name: Maharashtra e-Tenders
+    state: Maharashtra
+    kind: gepnic
+    base_url: https://mahatenders.gov.in
+  - id: manipur
+    name: Manipur e-Tenders
+    state: Manipur
+    kind: gepnic
+    base_url: https://manipurtenders.gov.in
+  - id: meghalaya
+    name: Meghalaya e-Tenders
+    state: Meghalaya
+    kind: gepnic
+    base_url: https://meghalayatenders.gov.in
+  - id: mizoram
+    name: Mizoram e-Tenders
+    state: Mizoram
+    kind: gepnic
+    base_url: https://mizoramtenders.gov.in
+  - id: nagaland
+    name: Nagaland e-Tenders
+    state: Nagaland
+    kind: gepnic
+    base_url: https://nagalandtenders.gov.in
+  - id: odisha
+    name: Odisha e-Tenders
+    state: Odisha
+    kind: gepnic
+    base_url: https://tendersodisha.gov.in
+  - id: puducherry
+    name: Puducherry e-Tenders
+    state: Puducherry
+    kind: gepnic
+    base_url: https://pudutenders.gov.in
+  - id: punjab
+    name: Punjab e-Procurement
+    state: Punjab
+    kind: gepnic
+    base_url: https://eproc.punjab.gov.in
+  - id: rajasthan
+    name: Rajasthan e-Procurement
+    state: Rajasthan
+    kind: gepnic
+    base_url: https://eproc.rajasthan.gov.in
+  - id: sikkim
+    name: Sikkim e-Tenders
+    state: Sikkim
+    kind: gepnic
+    base_url: https://sikkimtender.gov.in
+  - id: tamil_nadu
+    name: Tamil Nadu e-Tenders
+    state: Tamil Nadu
+    kind: gepnic
+    base_url: https://tntenders.gov.in
+  - id: tripura
+    name: Tripura e-Tenders
+    state: Tripura
+    kind: gepnic
+    base_url: https://tripuratenders.gov.in
+  - id: uttar_pradesh
+    name: Uttar Pradesh e-Tenders
+    state: Uttar Pradesh
+    kind: gepnic
+    base_url: https://etender.up.nic.in
+  - id: uttarakhand
+    name: Uttarakhand e-Tenders
+    state: Uttarakhand
+    kind: gepnic
+    base_url: https://uktenders.gov.in
+  - id: west_bengal
+    name: West Bengal e-Tenders
+    state: West Bengal
+    kind: gepnic
+    base_url: https://wbtenders.gov.in
+  - id: central_cpse
+    name: Central PSU e-Tenders (etenders.gov.in)
+    state: Central
+    kind: gepnic
+    base_url: https://etenders.gov.in
+  - id: defence
+    name: Defence e-Procurement
+    state: Central
+    kind: gepnic
+    base_url: https://defproc.gov.in
+
+  # ---------------------------------------------- custom portals (Playwright)
+  - id: karnataka
+    name: Karnataka Public Procurement Portal (KPPP)
+    state: Karnataka
+    kind: kppp
+    base_url: https://kppp.karnataka.gov.in
+    max_pages: 10
+    categories: [SERVICES, GOODS]
+
+  - id: telangana
+    name: Telangana e-Procurement
+    state: Telangana
+    kind: telangana
+    base_url: https://tender.telangana.gov.in
+    max_pages: 10
+
+  - id: andhra_pradesh
+    name: Andhra Pradesh e-Procurement
+    state: Andhra Pradesh
+    kind: andhra
+    base_url: https://tender.apeprocurement.gov.in
+    max_pages: 10
+
+  - id: gujarat
+    name: Gujarat nProcure
+    state: Gujarat
+    kind: nprocure
+    base_url: https://tender.nprocure.com
+    max_pages: 10
+
+  - id: bihar
+    name: Bihar e-Procurement (eProc2)
+    state: Bihar
+    kind: bihar
+    base_url: https://eproc2.bihar.gov.in
+    max_pages: 10
+
+  # Chhattisgarh runs its own portal; enable once its listing page is confirmed.
+  - id: chhattisgarh
+    name: Chhattisgarh e-Procurement
+    state: Chhattisgarh
+    kind: browser
+    base_url: https://eproc.cgstate.gov.in
+    enabled: false
+    click_texts: ["Active Tenders", "Latest Tenders", "Tenders"]
+
+  # ------------------------------------------- state IT nodal corporations
+  - id: keltron
+    name: Keltron
+    state: Kerala
+    kind: static
+    base_url: https://keltron.org
+    urls: [https://keltron.org/index.php/tenders]
+
+  - id: ksidc
+    name: KSIDC
+    state: Kerala
+    kind: static
+    base_url: https://www.ksidc.org
+    urls: [https://www.ksidc.org/tenders/]
+
+  - id: elcot
+    name: ELCOT
+    state: Tamil Nadu
+    kind: static
+    base_url: https://www.elcot.in
+    urls: [https://www.elcot.in/tenders, https://www.elcot.in/limited-tenders]
+
+  - id: keonics
+    name: Keonics
+    state: Karnataka
+    kind: static
+    base_url: https://www.keonics.in
+    urls: [https://www.keonics.in/tenders]
+
+  - id: mahait
+    name: MahaIT
+    state: Maharashtra
+    kind: static
+    base_url: https://mahait.org
+    urls: [https://mahait.org/tenders]
+
+  - id: webel
+    name: Webel (WTL)
+    state: West Bengal
+    kind: static
+    base_url: https://wtl.co.in
+    urls: [https://wtl.co.in/tenders, https://www.webel.in/tender]
+
+  - id: gil
+    name: Gujarat Informatics Ltd (GIL)
+    state: Gujarat
+    kind: static
+    base_url: https://gil.gujarat.gov.in
+    urls: [https://gil.gujarat.gov.in/Tenders]
+
+  - id: updesco
+    name: UPDESCO
+    state: Uttar Pradesh
+    kind: static
+    base_url: https://updesco.up.gov.in
+    urls: [https://updesco.up.gov.in/]
+
+  - id: risl
+    name: RajCOMP Info Services (RISL)
+    state: Rajasthan
+    kind: static
+    base_url: https://risl.rajasthan.gov.in
+    urls: [https://risl.rajasthan.gov.in/]

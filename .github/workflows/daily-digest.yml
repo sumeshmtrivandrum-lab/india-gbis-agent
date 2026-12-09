@@ -1,0 +1,97 @@
+name: Daily tender digest
+
+on:
+  schedule:
+    # 01:00 UTC = 06:30 IST. GitHub may start scheduled runs a few minutes late.
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Space-separated portal ids to run (blank = all)"
+        required: false
+        default: ""
+      send_email:
+        description: "Send the email"
+        type: boolean
+        default: true
+
+concurrency:
+  group: daily-tender-digest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  digest:
+    # Many Indian portals block cloud/foreign IPs. To run from India, register a
+    # self-hosted runner and set the repository variable RUNNER_LABEL to its label.
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    env:
+      TZ: Asia/Kolkata
+      DB_PATH: tenders.db
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-4-6' }}
+      EMAIL_PROVIDER: ${{ vars.EMAIL_PROVIDER || 'smtp' }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_TO: ${{ secrets.EMAIL_TO }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT || '587' }}
+      SMTP_SECURITY: ${{ vars.SMTP_SECURITY || 'starttls' }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      HTTPS_PROXY: ${{ secrets.SCRAPER_PROXY }}
+      MIN_RELEVANCE_SCORE: ${{ vars.MIN_RELEVANCE_SCORE || '6' }}
+      HIGH_PRIORITY_SCORE: ${{ vars.HIGH_PRIORITY_SCORE || '8' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Restore tender database
+        uses: actions/cache/restore@v4
+        with:
+          path: tenders.db
+          key: tenders-db-${{ github.run_id }}
+          restore-keys: tenders-db-
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Scrape, screen and email
+        env:
+          ONLY_PORTALS: ${{ github.event.inputs.only }}
+          SEND_EMAIL: ${{ github.event.inputs.send_email }}
+        run: |
+          ARGS=(--preview digest-preview.html)
+          if [ -n "$ONLY_PORTALS" ]; then read -r -a IDS <<< "$ONLY_PORTALS"; ARGS+=(--only "${IDS[@]}"); fi
+          if [ "$SEND_EMAIL" = "false" ]; then ARGS+=(--no-email); fi
+          python main.py "${ARGS[@]}"
+
+      - name: Save tender database
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: tenders.db
+          key: tenders-db-${{ github.run_id }}
+
+      - name: Upload digest preview and database
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tender-digest-${{ github.run_id }}
+          path: |
+            digest-preview.html
+            tenders.db
+          retention-days: 14
+          if-no-files-found: ignore

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{ subject }}</title>
+<style>
+  body { margin:0; padding:0; background:#f3f4f6; }
+  @media only screen and (max-width: 620px) {
+    .container { width:100% !important; }
+    .pad { padding:16px !important; }
+    .meta td { display:block !important; width:100% !important; padding:2px 0 !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827;">
+<div style="display:none;max-height:0;overflow:hidden;">{{ preheader }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;">
+<tr><td align="center" style="padding:24px 8px;">
+<table role="presentation" class="container" width="640" cellpadding="0" cellspacing="0" style="width:640px;max-width:640px;background:#ffffff;border-radius:10px;overflow:hidden;">
+
+  <tr><td class="pad" style="padding:24px 28px;background:#0f172a;color:#ffffff;">
+    <div style="font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#93c5fd;">Daily tender digest · {{ date_label }}</div>
+    <div style="font-size:22px;font-weight:700;margin-top:6px;">AI &amp; software development tenders across India</div>
+    <div style="font-size:14px;color:#cbd5e1;margin-top:8px;">
+      {{ high|length }} high-priority AI · {{ software|length }} custom software · {{ portals_ok }}/{{ portals_total }} portals reachable
+    </div>
+  </td></tr>
+
+  {% for section in sections %}
+  <tr><td class="pad" style="padding:22px 28px 6px 28px;">
+    <div style="font-size:17px;font-weight:700;color:{{ section.color }};border-bottom:2px solid {{ section.color }};padding-bottom:6px;">
+      {{ section.title }} <span style="font-weight:400;color:#6b7280;font-size:14px;">({{ section.entries|length }})</span>
+    </div>
+    {% if not section.entries %}
+      <p style="font-size:14px;color:#6b7280;margin:12px 0;">{{ section.empty }}</p>
+    {% endif %}
+  </td></tr>
+  {% for t in section.entries %}
+  <tr><td class="pad" style="padding:8px 28px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;">
+      <tr><td style="padding:14px 16px;">
+        <div style="font-size:12px;color:#6b7280;">
+          <span style="display:inline-block;background:{{ section.color }};color:#fff;border-radius:4px;padding:1px 7px;font-weight:700;">{{ t.score }}/10</span>
+          &nbsp;{{ t.category_label }} · {{ t.a.state }} · {{ t.raw.portal_name }}
+        </div>
+        <div style="font-size:16px;font-weight:600;margin:8px 0 4px 0;line-height:1.35;">
+          {% if t.url %}<a href="{{ t.url }}" style="color:#1d4ed8;text-decoration:none;">{{ t.a.title }}</a>{% else %}{{ t.a.title }}{% endif %}
+        </div>
+        <div style="font-size:13px;color:#374151;">{{ t.a.department }}</div>
+        <p style="font-size:14px;line-height:1.5;margin:10px 0;color:#111827;">{{ t.a.key_technical_scope }}</p>
+        <table role="presentation" class="meta" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#374151;">
+          <tr>
+            <td style="padding:3px 8px 3px 0;width:50%;"><b>Deadline:</b> {{ t.a.submission_deadline or "Not stated" }}</td>
+            <td style="padding:3px 0;width:50%;"><b>Est. value:</b> {{ t.a.estimated_value or "Not stated" }}</td>
+          </tr>
+          <tr>
+            <td style="padding:3px 8px 3px 0;"><b>EMD:</b> {{ t.a.emd or "Not stated" }}</td>
+            <td style="padding:3px 0;"><b>Ref:</b> {{ t.a.reference_number }}{% if t.raw.tender_id and t.raw.tender_id != t.a.reference_number %} · ID {{ t.raw.tender_id }}{% endif %}</td>
+          </tr>
+          {% if t.a.msme_startup_exemption %}
+          <tr><td colspan="2" style="padding:3px 0;"><b>MSME / Startup:</b> {{ t.a.msme_startup_exemption }}</td></tr>
+          {% endif %}
+          {% if t.a.eligibility_highlights %}
+          <tr><td colspan="2" style="padding:3px 0;"><b>Eligibility:</b> {{ t.a.eligibility_highlights }}</td></tr>
+          {% endif %}
+        </table>
+        <div style="margin-top:10px;font-size:13px;">
+          {% if t.url %}<a href="{{ t.url }}" style="color:#1d4ed8;">Open tender</a>{% endif %}
+          {% if t.raw.search_url and t.raw.search_url != t.url %} · <a href="{{ t.raw.search_url }}" style="color:#1d4ed8;">Portal search</a>{% endif %}
+          {% if t.session_link %}<span style="color:#9ca3af;"> (portal links can expire; search by Tender ID)</span>{% endif %}
+        </div>
+      </td></tr>
+    </table>
+  </td></tr>
+  {% endfor %}
+  {% endfor %}
+
+  <tr><td class="pad" style="padding:22px 28px 26px 28px;">
+    <div style="font-size:15px;font-weight:700;color:#374151;margin-bottom:8px;">Portal health</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12px;color:#374151;border-collapse:collapse;">
+      <tr style="background:#f9fafb;">
+        <td style="padding:6px;border-bottom:1px solid #e5e7eb;"><b>Portal</b></td>
+        <td style="padding:6px;border-bottom:1px solid #e5e7eb;"><b>Status</b></td>
+        <td style="padding:6px;border-bottom:1px solid #e5e7eb;text-align:right;"><b>Tenders</b></td>
+      </tr>
+      {% for h in health %}
+      <tr>
+        <td style="padding:5px 6px;border-bottom:1px solid #f3f4f6;">{{ h.portal_name }}<br><span style="color:#9ca3af;">{{ h.state }}</span></td>
+        <td style="padding:5px 6px;border-bottom:1px solid #f3f4f6;">
+          <span style="color:{{ status_colors.get(h.status, '#6b7280') }};font-weight:600;">{{ h.status|replace('_', ' ') }}</span>
+          {% if h.message %}<br><span style="color:#9ca3af;">{{ h.message[:160] }}</span>{% endif %}
+        </td>
+        <td style="padding:5px 6px;border-bottom:1px solid #f3f4f6;text-align:right;">{{ h.tenders_found }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p style="font-size:12px;color:#9ca3af;margin-top:14px;line-height:1.5;">
+      Scraped {{ stats.scraped }} tenders, {{ stats.new }} new, {{ stats.classified }} screened by {{ model }}.
+      Scores and summaries are AI-generated from portal listings; confirm every detail on the portal before bidding.
+    </p>
+  </td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>

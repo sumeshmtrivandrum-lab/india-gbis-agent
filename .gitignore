@@ -1,0 +1,9 @@
+.env
+tenders.db
+tenders.db-*
+*.html.preview
+digest-preview.html
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
